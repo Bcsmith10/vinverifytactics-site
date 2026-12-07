@@ -65,7 +65,7 @@ const MAKE_EXTRA = ["CHRYSLER", "DODGE", "JEEP", "RAM", "LINCOLN", "MERCURY", "P
 function evaluate(S) {
   const stops = [], miss = [], warns = [];
   const yr = parseInt(S.year, 10) || 0;
-  const needStar = (code, what) => { if (['illegible','cannot','altered','missing','none'].includes(code)) stops.push(what + ' is marked "' + code + '" — the form says refer to CHP.'); };
+  const needStar = (code, what) => { if (['illegible','cannot','altered','missing','none'].includes(code)) stops.push(what + ' is marked "' + code + '" — the form says refer to CHP.' + (code === 'altered' ? ' If you see signs of tampering, alteration or obliteration, notify the nearest DMV Investigations Section immediately.' : '')); };
 
   if (S.gate.some(Boolean)) stops.push('A pre-check item applies. Per the REG 31 notes, this vehicle goes to the DMV or CHP, not a private verifier.');
 
@@ -88,7 +88,14 @@ function evaluate(S) {
   if ((S.cat === 'moto' || S.cat === 'ohv') && !S.engno) miss.push('Engine number (required for motorcycles and OHVs)');
   if (S.cat === 'ohv' && !S.ohv_type) miss.push('OHV complying / non-complying');
   if (S.plate_type === 'plate' && !S.plate_no) miss.push('Plate number');
-  if (S.cat === 'moto') warns.push('Motorcycle: used motorcycles with no California record, and motorcycles with engine changes, must go to CHP (see the form notes).');
+  if (S.cat === 'moto') warns.push('Motorcycle: used motorcycles with no California record, and motorcycles with engine changes, must go to CHP. A motorcycle currently registered OHV, or title-only (C2), being registered for the street can only be verified by a DMV employee (see the form notes).');
+  if (S.cat === 'ohv') warns.push('OHV: a vehicle originally manufactured and registered for off-highway use cannot be converted for on-highway use unless it is a dual-purpose vehicle (see the form notes).');
+  // OHV complying / non-complying hint from the VIN (form notes)
+  if (S.cat === 'ohv' && yr >= 2003 && S.vin.length === 17 && /[3C]/.test(S.vin[7]) && S.ohv_type !== 'noncomp') warns.push('A 2003-or-newer OHV with "' + S.vin[7] + '" in the 8th position of the VIN is a non-complying OHV (red sticker) per the form notes. Check the OHV type.');
+  // Pickups: GVWR (not GVAR) decides the BTM
+  { const pk = ['PK', '3C', '4C', 'SP'].includes(S.btm.toUpperCase()); const gv = parseInt(String(S.gvwr).replace(/[^0-9]/g, ''), 10) || 0;
+    if (pk && gv > 11499) warns.push('GVWR ' + gv + ' is over 11,499 lb: a pickup that heavy takes BTM "VA" per the form notes.');
+    else if (pk && !gv) warns.push('Pickup: read the GVWR from the federal label (not the GVAR). Under 11,499 lb the BTM is 3C, 4C, PK or SP; over that it is "VA".'); }
 
   ['s1','s2','s3'].forEach((k, i) => {
     if (!S[k]) miss.push('Section ' + (i + 1));
@@ -100,7 +107,7 @@ function evaluate(S) {
   if (S.s4_vin && S.s4_vin !== 'ok' && !['illegible','cannot','altered','missing','none'].includes(S.s4_vin) && !S.remarks) miss.push('Remarks (explain the Section 4 choice)');
 
   if (!S.s6_status) miss.push('Section 6 (label status)');
-  else if (['disagrees','illegible','altered','missing'].includes(S.s6_status)) stops.push('Section 6: the federal certification label is "' + S.s6_status + '" — the form says refer to CHP.');
+  else if (['disagrees','illegible','altered','missing'].includes(S.s6_status)) stops.push('Section 6: the federal certification label is "' + S.s6_status + '" — the form says refer to CHP.' + (S.s6_status === 'altered' ? ' If you see signs of tampering or alteration, notify the nearest DMV Investigations Section immediately.' : ''));
   if (S.s6_status && S.s6_status !== 'pre1970' && !S.s6_ind) miss.push('Section 6 (what the label indicates)');
   if (S.s6_ind === 'importer' || S.s6_ind === 'other') stops.push('Section 6: a label showing an importer or another country\'s standards points to a grey-market import, which the form lists as a prohibited verification.');
   if (S.s6_ind === 'importer' && !S.remarks) miss.push('Remarks (importer name)');
@@ -924,6 +931,7 @@ function mapVpic(r) {
     body: r.BodyClass || '', doors: r.Doors || '', cat: vpicCat(r.VehicleType), btm: vpicBtm(r.BodyClass, r.Doors),
     motive: vpicMotive(r.FuelTypePrimary, r.ElectrificationLevel), gvwr: r.GVWR || '', fuelTxt: r.FuelTypePrimary || '', notes: [] };
   if (m.cat === 'moto') m.wheels = '2';
+  if (/ESCALADE EXT|AVALANCHE|SPORT TRAC|H2.*SUT|^FRONTIER/i.test(m.model + ' ' + (r.Series || ''))) { m.btm = 'PK'; m.notes.push('This model is listed as a pickup on the form notes, so the body type is PK.'); }
   const cls = /Class\s+(\d+)/i.exec(m.gvwr);
   if (/^pickup/i.test(m.body)) m.notes.push('Pickup: confirm the cab style for the body type (PK, PC, 3C or 4C).');
   if (cls && Number(cls[1]) >= 3) m.notes.push('Weight class ' + cls[1] + ': GVWR may be over 11,499 lb. Read the door label; the body type may need to be VA.');
