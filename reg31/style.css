@@ -62,3 +62,6 @@ a.primary.linkbtn{color:#fff}
 .finalRow{display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
 
 .docCompare{margin:8px 0;font-size:13px}.docCompare.dim{color:var(--steel,#667)}.docCompare .dc{margin:3px 0}.docCompare .dc.ok{color:var(--green)}.docCompare .dc.bad{color:var(--red);font-weight:600}.docCompare .dc.unsure{color:var(--amber)}
+
+.vpic{background:#eaf3ff!important;border-color:#2f6fed!important}
+@media (prefers-color-scheme:dark){.vpic{background:#16315c!important}}

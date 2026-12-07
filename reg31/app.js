@@ -1,5 +1,6 @@
 /* Copyright (c) 2026 VinVerifyTactics. All rights reserved. Proprietary; no copying or redistribution without written permission. */
-/* REG 31 Assistant — private tool. Everything runs in this browser; nothing is uploaded.
+/* REG 31 Assistant — private tool. Everything runs in this browser; photos and job data are never uploaded.
+   The only thing sent out is the 17-character VIN, to NHTSA's free public VIN decoder, to suggest vehicle details.
    Verifier info, job log and the unfinished draft live in this phone's localStorage. Photos are never saved. */
 (function () {
 'use strict';
@@ -481,7 +482,7 @@ function drawEntries(ctx, S, opts) {
   text(S.exec_date, 511, 731, 11, 76);
 }
 
-window.__fullText = fullText; window.__ocrCanvas = ocrCanvas; window.__fileToCanvas = fileToCanvas; window.__ocr = (f,p)=>ocr(f,p); window.__vinCand = vinCandidates; window.__buildPdf = buildPdf; window.__parseDoc = parseDocText; window.__compareDoc = compareDoc; window.__collect = collect; window.__evaluate = evaluate;
+window.__fullText = fullText; window.__ocrCanvas = ocrCanvas; window.__fileToCanvas = fileToCanvas; window.__ocr = (f,p)=>ocr(f,p); window.__vinCand = vinCandidates; window.__buildPdf = buildPdf; window.__parseDoc = parseDocText; window.__compareDoc = compareDoc; window.__collect = collect; window.__mapVpic = mapVpic; window.__evaluate = evaluate;
 
 /* ---------------- OCR (optional suggestions; you confirm everything) ---------------- */
 let workerPromise = null;
@@ -877,6 +878,127 @@ function wireCrop() {
   };
 }
 
+/* ---------------- VIN lookup (NHTSA vPIC) ----------------
+   Only the 17-character VIN is sent to NHTSA's free public decoder. Results are suggestions: they fill EMPTY fields,
+   mark them blue, and never touch what the verifier typed or chose. Offline or on any error, nothing changes. */
+const VPIC = 'https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/';
+const vpicCache = {};
+let vpicVin = '';
+function vpicBtm(bc, doors) {
+  const b = (bc || '').toLowerCase(), d = parseInt(doors, 10) || 0;
+  if (/^sedan/.test(b)) return d === 2 ? '2D' : d === 5 ? '5D' : d === 4 ? '4D' : 'SD';
+  if (/^coupe/.test(b)) return 'CP';
+  if (/^convertible/.test(b)) return 'CV';
+  if (/^roadster/.test(b)) return 'RD';
+  if (/^hatchback/.test(b)) return d === 2 ? '2H' : (d === 4 || d === 5) ? '4H' : 'HB';
+  if (/^wagon/.test(b)) return 'SW';
+  if (/sport utility|crossover/.test(b)) return d === 2 ? 'UT' : '4W';
+  if (/^pickup/.test(b)) return 'PK';
+  if (/^(van|minivan|cargo van)/.test(b)) return 'VN';
+  if (/^motorcycle/.test(b)) return /dual/.test(b) ? '' : 'RS';
+  return '';
+}
+function vpicMotive(fuel, elec) {
+  const f = (fuel || '').toLowerCase(), e = (elec || '').toLowerCase();
+  if (/fcev|fuel cell/.test(e) || /hydrogen/.test(f)) return 'R';
+  if (!/mild|mhev/.test(e) && /phev|shev|hev|plug-in|hybrid/.test(e)) return 'Q';
+  if (/^electric/.test(f) || /bev|battery electric/.test(e)) return 'E';
+  if (/flexible|e85/.test(f)) return 'F';
+  if (/diesel/.test(f)) return 'D';
+  if (/gasoline/.test(f)) return 'G';
+  if (/natural gas|cng|lng/.test(f)) return 'N';
+  if (/propane|lpg|liquefied petroleum/.test(f)) return 'P';
+  if (/methanol/.test(f)) return 'M';
+  if (/butane/.test(f)) return 'B';
+  return '';
+}
+function vpicCat(vt) {
+  const t = (vt || '').toUpperCase();
+  if (t === 'PASSENGER CAR' || t.indexOf('MULTIPURPOSE') === 0) return 'auto';
+  if (t === 'MOTORCYCLE') return 'moto';
+  return '';
+}
+function mapVpic(r) {
+  if (!r || !r.Make) return null;
+  const m = { year: String(r.ModelYear || ''), make: String(r.Make).toUpperCase(), model: String(r.Model || '').toUpperCase(),
+    body: r.BodyClass || '', doors: r.Doors || '', cat: vpicCat(r.VehicleType), btm: vpicBtm(r.BodyClass, r.Doors),
+    motive: vpicMotive(r.FuelTypePrimary, r.ElectrificationLevel), gvwr: r.GVWR || '', fuelTxt: r.FuelTypePrimary || '', notes: [] };
+  if (m.cat === 'moto') m.wheels = '2';
+  const cls = /Class\s+(\d+)/i.exec(m.gvwr);
+  if (/^pickup/i.test(m.body)) m.notes.push('Pickup: confirm the cab style for the body type (PK, PC, 3C or 4C).');
+  if (cls && Number(cls[1]) >= 3) m.notes.push('Weight class ' + cls[1] + ': GVWR may be over 11,499 lb. Read the door label; the body type may need to be VA.');
+  if (!m.cat) m.notes.push('Category not set: pick it yourself (' + (r.VehicleType || 'unknown type') + ').');
+  if (r.ErrorCode && !/^0(,|$)/.test(String(r.ErrorCode))) m.notes.push('NHTSA flagged this VIN (' + String(r.ErrorText || r.ErrorCode).slice(0, 90) + '). Compare it to the car.');
+  return m;
+}
+async function vpicLookup(vin) {
+  if (vpicCache[vin]) return vpicCache[vin];
+  const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 8000) : null;
+  try {
+    const res = await fetch(VPIC + encodeURIComponent(vin) + '?format=json', { signal: ctl ? ctl.signal : undefined });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const j = await res.json();
+    const r = j && j.Results && j.Results[0];
+    vpicCache[vin] = { m: mapVpic(r) };
+    return vpicCache[vin];
+  } finally { if (timer) clearTimeout(timer); }
+}
+function setSuggest(id, val) {
+  // fill only if empty or still holding an earlier lookup suggestion; mark blue until the verifier edits it
+  const el = $(id);
+  if (!val) return false;
+  const mine = el.dataset.vpic === '1';
+  if (el.value && !mine) return false;
+  if (el.tagName === 'SELECT' && !Array.from(el.options).some((o) => o.value === val)) return false;
+  el.value = val; el.dataset.vpic = '1'; el.classList.add('vpic');
+  el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+  return true;
+}
+function clearVpicMarks() { document.querySelectorAll('.vpic').forEach((el) => { el.classList.remove('vpic'); delete el.dataset.vpic; }); }
+function applyVpic(m) {
+  const filled = [], warns = [];
+  const mk = $('make');
+  if (mk.dataset.user !== '1') {
+    if (mk.value && mk.dataset.auto === mk.value) { mk.value = ''; delete mk.dataset.auto; }
+    if (setSuggest('make', m.make)) filled.push('make');
+  }
+  if (mk.value && mk.value.toUpperCase() !== m.make && mk.dataset.vpic !== '1') warns.push('NHTSA says the make is ' + m.make + ', you have ' + mk.value.toUpperCase() + '.');
+  if (setSuggest('model', m.model)) filled.push('model');
+  if (setSuggest('cat', m.cat)) filled.push('category');
+  if (setSuggest('btm', m.btm)) filled.push('body type');
+  if (setSuggest('motive', m.motive)) filled.push('fuel');
+  if (m.wheels && $('wheels').value === '4') { $('wheels').value = m.wheels; $('wheels').dispatchEvent(new Event('input', { bubbles: true })); filled.push('wheels'); }
+  const yr = $('year');
+  if (m.year && !yr.dataset.touched && Array.from(yr.options).some((o) => o.value === m.year) && yr.value !== m.year) { yr.value = m.year; yr.dispatchEvent(new Event('change', { bubbles: true })); filled.push('year'); }
+  else if (m.year && yr.value && yr.value !== m.year && yr.dataset.touched) warns.push('NHTSA says model year ' + m.year + ', you have ' + yr.value + '.');
+  return { filled, warns };
+}
+let vpicTimer = null;
+function scheduleVpic() {
+  clearTimeout(vpicTimer);
+  const el = $('vinLookup'), vin = collect().vin;
+  if (!vinValid(vin)) { vpicVin = ''; setStatus(el, '', ''); return; }
+  if (vin === vpicVin) return;
+  vpicTimer = setTimeout(async () => {
+    setStatus(el, 'warnx', 'Looking up this VIN…');
+    try {
+      const out = await vpicLookup(vin);
+      if (collect().vin !== vin) return;
+      vpicVin = vin;
+      if (!out.m) { setStatus(el, 'warnx', 'NHTSA has no data for this VIN. Fill the vehicle details in by hand.'); return; }
+      clearVpicMarks();
+      const a = applyVpic(out.m);
+      const head = [out.m.year, out.m.make, out.m.model].filter(Boolean).join(' ') + (out.m.body ? ' · ' + out.m.body : '') + (out.m.doors ? ', ' + out.m.doors + ' doors' : '') + (out.m.fuelTxt ? ' · ' + out.m.fuelTxt : '');
+      const wt = out.m.gvwr ? ' Weight class: ' + out.m.gvwr.replace(/\s*\(.*$/, '') + '. Read the exact GVWR from the door label.' : '';
+      setStatus(el, a.warns.length ? 'warnx' : 'ok', 'NHTSA lookup: ' + head + '.' + (a.filled.length ? ' Filled (blue): ' + a.filled.join(', ') + '. Confirm each against the vehicle and the document.' : ' Nothing new to fill.') + wt + (out.m.notes.length ? ' ' + out.m.notes.join(' ') : '') + (a.warns.length ? ' ' + a.warns.join(' ') : ''));
+      refresh();
+    } catch (e) {
+      setStatus(el, 'warnx', 'VIN lookup unavailable (no signal?). Fill the vehicle details in by hand.');
+    }
+  }, 500);
+}
+
 /* ---------------- Wire up ---------------- */
 function init() {
   loadSettingsUI(); wireCrop();
@@ -900,6 +1022,8 @@ function init() {
     sync(); }
   $('s8_cond').addEventListener('change', () => { $('s8_cond').dataset.touched = '1'; });
   $('vin').addEventListener('input', () => { $('vinChips').innerHTML = ''; });
+  $('vin').addEventListener('input', scheduleVpic);
+  ['make', 'model', 'cat', 'btm', 'btmSel', 'motive', 'year'].forEach((id) => { const el = $(id); const h = (e) => { if (!e.isTrusted) return; if (id === 'year') el.dataset.touched = '1'; const t = id === 'btmSel' ? $('btm') : el; t.classList.remove('vpic'); delete t.dataset.vpic; }; el.addEventListener('input', h); el.addEventListener('change', h); });
   document.querySelectorAll('.photoRow').forEach((row) => {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.className = 'hidden';
     row.appendChild(inp);
