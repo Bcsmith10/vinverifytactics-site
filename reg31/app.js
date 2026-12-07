@@ -433,8 +433,9 @@ function drawEntries(ctx, S, opts) {
     ctx.font = FONT(20);
     for (let i = 0; i < 6; i++) {
       const a = ODO[i][0], b = ODO[i][1];
-      if (i < pad) hline(a + 5, b - 5, 394);
-      else { const ch = d[i - pad]; ctx.fillText(ch, (a + b) / 2 - ctx.measureText(ch).width / 2, 404); }
+      // Leading boxes get a zero (DMV: blank is accepted, a zero is good practice).
+      const ch = i < pad ? '0' : d[i - pad];
+      ctx.fillText(ch, (a + b) / 2 - ctx.measureText(ch).width / 2, 404);
     }
   }
   // 8
