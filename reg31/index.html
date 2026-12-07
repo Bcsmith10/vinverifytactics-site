@@ -391,6 +391,9 @@
     <label class="chk"><input type="checkbox" id="cf_vin"> I compared every character of this VIN against the VIN on the vehicle itself, not just the photo.</label>
     <div id="odoBig" class="odobig"></div>
     <label class="chk"><input type="checkbox" id="cf_odo"> This is the total odometer (not a trip meter) and the unit is right.</label>
+    <div id="vpicFinal" class="note hidden"></div>
+    <label class="chk hidden" id="cfVpicRow"><input type="checkbox" id="cf_vpic"> I checked the blue (auto-filled) details above against the vehicle and the ownership document.</label>
+    <label class="chk" id="cfLabelRow"><input type="checkbox" id="cf_label"> The door-jamb label and emission label entries match what is printed on the vehicle, not just the photos. (Skip if the vehicle has neither.)</label>
   </div>
   <button type="button" id="make_pdf" class="primary big">Create REG 31 PDF</button>
   <button type="button" id="make_dnp" class="ghost danger hidden">Create anyway, marked DO NOT PROCESS – REFER TO CHP</button>

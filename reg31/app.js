@@ -41,7 +41,7 @@ const IDS = ['vin','cat','year','make','model','btm','wheels','motive','gvwr','e
   'plate_type','plate_no','plate_state','plate_exp','s1','s1_other','s2','s2_other','s3','s3_other','s4_vin','s4_eng','s5','s5_page',
   's6_status','s6_ind','odo','odo_unit','odo_digits','docvin','s8_type','s8_cond','s9','s9_family','btmva','remarks',
   'loc_mode','loc_street','loc_city','loc_state','exec_at','exec_date','req_name','req_addr','fee','lastreg'];
-const CHECKS = ['odo_none','f_door','f_air','cf_vin','cf_odo'];
+const CHECKS = ['odo_none','f_door','f_air','cf_vin','cf_odo','cf_vpic','cf_label'];
 
 function collect() {
   const S = {};
@@ -50,6 +50,7 @@ function collect() {
   S.vin = S.vin.toUpperCase().replace(/[^A-Z0-9]/g, '');
   S.docvin = S.docvin.toUpperCase().replace(/[^A-Z0-9]/g, '');
   S.gate = Array.from(document.querySelectorAll('.gate')).map((c) => c.checked);
+  S.vpicN = document.querySelectorAll('.vpic').length;
   S.st = settings();
   if (S.st.useloc) { // DMV: the address block is where the vehicle is being verified
     S.loc_mode = 'other';
@@ -134,6 +135,8 @@ function evaluate(S) {
     if (jm.length) miss.push('Job record (for your log): ' + jm.join(', ')); }
   if (!S.cf_vin) miss.push('Final check: confirm the VIN against the vehicle');
   if (!S.cf_odo && !S.odo_none) miss.push('Final check: confirm the odometer and unit');
+  if (S.vpicN && !S.cf_vpic) miss.push('Final check: confirm the blue (auto-filled) vehicle details against the vehicle and the document');
+  if (((S.s6_status && S.s6_status !== 'pre1970') || (S.s9 && S.s9 !== 'none')) && !S.cf_label) miss.push('Final check: confirm the door-jamb and emission label entries against the labels on the vehicle');
   const st = S.st;
   const stMiss = [];
   if (!st.name) stMiss.push('name'); if (!st.lic) stMiss.push('license #'); if (!st.addr && !st._loc) stMiss.push('address');
@@ -189,10 +192,23 @@ function refresh() {
   saveDraft();
 }
 let lastFinal = '';
+let lastVpic = null, lastLabel = null;
 function renderFinal(S) {
   const key = S.vin + '|' + S.odo + '|' + S.odo_unit + '|' + S.odo_none;
   if (lastFinal && key !== lastFinal) { $('cf_vin').checked = false; $('cf_odo').checked = false; }
   lastFinal = key;
+  // blue (auto-filled) details must be re-confirmed whenever they change; labels whenever their entries change
+  const vp = Array.from(document.querySelectorAll('.vpic'));
+  const vkey = vp.map((e) => e.id + '=' + e.value).join('|');
+  if (lastVpic !== null && vkey !== lastVpic) $('cf_vpic').checked = false;
+  lastVpic = vkey;
+  const lkey = [S.s6_status, S.s6_ind, S.s9, S.s9_family].join('|');
+  if (lastLabel !== null && lkey !== lastLabel) $('cf_label').checked = false;
+  lastLabel = lkey;
+  const NAMES = { make: 'Make', model: 'Model', cat: 'Category', btm: 'Body type', motive: 'Fuel' };
+  $('vpicFinal').classList.toggle('hidden', !vp.length);
+  $('cfVpicRow').classList.toggle('hidden', !vp.length);
+  $('vpicFinal').textContent = vp.length ? 'Auto-filled, check against the vehicle and the document: ' + vp.map((e) => (NAMES[e.id] || e.id) + ' ' + (e.tagName === 'SELECT' ? (e.options[e.selectedIndex] || {}).text : e.value)).join(' · ') : '';
   const box = $('vinBig'); box.innerHTML = '';
   (S.vin || '').split('').forEach((ch, i) => { const s = document.createElement('span'); s.textContent = ch; const n = document.createElement('i'); n.textContent = i + 1; s.appendChild(n); box.appendChild(s); });
   const th = document.querySelector('.photoRow[data-photo="vin"] .thumb');
@@ -239,6 +255,7 @@ function saveDraft() {
   S.year = $('year').value;
   CHECKS.forEach((id) => { S[id] = $(id).checked; });
   S.gate = Array.from(document.querySelectorAll('.gate')).map((c) => c.checked);
+  S._vpic = Array.from(document.querySelectorAll('.vpic')).map((e) => e.id);
   LS.set('vvt_reg31_draft', S);
 }
 function loadDraft() {
@@ -246,6 +263,7 @@ function loadDraft() {
   if (!S) return;
   IDS.forEach((id) => { if (S[id] !== undefined && id !== 'year') $(id).value = S[id]; });
   CHECKS.forEach((id) => { if (S[id] !== undefined) $(id).checked = !!S[id]; });
+  (S._vpic || []).forEach((id) => { const el = $(id); if (el) { el.classList.add('vpic'); el.dataset.vpic = '1'; } });
   (S.gate || []).forEach((v, i) => { const c = document.querySelectorAll('.gate')[i]; if (c) c.checked = !!v; });
   const v = ($('vin').value || '').toUpperCase();
   syncYears(v);
@@ -1031,7 +1049,7 @@ function init() {
   $('s8_cond').addEventListener('change', () => { $('s8_cond').dataset.touched = '1'; });
   $('vin').addEventListener('input', () => { $('vinChips').innerHTML = ''; });
   $('vin').addEventListener('input', scheduleVpic);
-  ['make', 'model', 'cat', 'btm', 'btmSel', 'motive', 'year'].forEach((id) => { const el = $(id); const h = (e) => { if (!e.isTrusted) return; if (id === 'year') el.dataset.touched = '1'; const t = id === 'btmSel' ? $('btm') : el; t.classList.remove('vpic'); delete t.dataset.vpic; }; el.addEventListener('input', h); el.addEventListener('change', h); });
+  ['make', 'model', 'cat', 'btm', 'btmSel', 'motive', 'year'].forEach((id) => { const el = $(id); const h = (e) => { if (!e.isTrusted) return; if (id === 'year') el.dataset.touched = '1'; const t = id === 'btmSel' ? $('btm') : el; t.classList.remove('vpic'); delete t.dataset.vpic; refresh(); }; el.addEventListener('input', h); el.addEventListener('change', h); });
   document.querySelectorAll('.photoRow').forEach((row) => {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.className = 'hidden';
     row.appendChild(inp);
