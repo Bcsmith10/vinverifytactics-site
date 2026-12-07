@@ -107,7 +107,7 @@ function evaluate(S) {
   if (S.s4_vin && S.s4_vin !== 'ok' && !['illegible','cannot','altered','missing','none'].includes(S.s4_vin) && !S.remarks) miss.push('Remarks (explain the Section 4 choice)');
 
   if (!S.s6_status) miss.push('Section 6 (label status)');
-  else if (['disagrees','illegible','altered','missing'].includes(S.s6_status)) stops.push('Section 6: the federal certification label is "' + S.s6_status + '" — the form says refer to CHP.' + (S.s6_status === 'altered' ? ' If you see signs of tampering or alteration, notify the nearest DMV Investigations Section immediately.' : ''));
+  else if (['disagrees','illegible','altered','missing'].includes(S.s6_status)) stops.push('Section 6: the federal certification label is "' + S.s6_status + '" — the form says refer to CHP.');
   if (S.s6_status && S.s6_status !== 'pre1970' && !S.s6_ind) miss.push('Section 6 (what the label indicates)');
   if (S.s6_ind === 'importer' || S.s6_ind === 'other') stops.push('Section 6: a label showing an importer or another country\'s standards points to a grey-market import, which the form lists as a prohibited verification.');
   if (S.s6_ind === 'importer' && !S.remarks) miss.push('Remarks (importer name)');
