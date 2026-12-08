@@ -65,3 +65,13 @@ a.primary.linkbtn{color:#fff}
 
 .vpic{background:#eaf3ff!important;border-color:#2f6fed!important}
 @media (prefers-color-scheme:dark){.vpic{background:#16315c!important}}
+
+.guide{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--navy);color:#fff;border-top:4px solid var(--orange);padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -4px 14px rgba(0,0,0,.25)}
+.guideIn{max-width:760px;margin:0 auto}
+.guideTitle{font-weight:700;font-size:16px}
+.guideHint{font-size:13px;color:#C9D6F2;margin:2px 0}
+.guideStat{font-size:12px;color:#FFD9BD;min-height:1em;margin-bottom:6px}
+.guideBtns{display:flex;gap:8px;flex-wrap:wrap}
+.guideBtns .primary{flex:1 1 180px;font-size:17px;padding:13px}
+.guideBtns .ghost{color:#fff;border-color:#6F82B0;padding:10px 12px}
+body.guiding main{padding-bottom:200px}

@@ -69,6 +69,13 @@
   <div id="gateMsg" class="stop hidden"></div>
 </section>
 
+<section class="card">
+  <h2>Photo sequence <span class="tag">same order every job</span></h2>
+  <p class="note">VIN, ownership document, door-jamb label, odometer, emission label. Each step opens the camera; skip any that don't apply.</p>
+  <button type="button" id="guideStart" class="primary big">Start guided photos</button>
+  <div id="guideStartMsg" class="status warnx"></div>
+</section>
+
 <!-- Vehicle -->
 <section class="card">
   <h2>Vehicle <span class="tag">header of the form</span></h2>
@@ -406,6 +413,21 @@
 </section>
 
 </main>
+<div id="guide" class="guide hidden">
+  <div class="guideIn">
+    <div id="guideTitle" class="guideTitle"></div>
+    <div id="guideHint" class="guideHint"></div>
+    <div id="guideStat" class="guideStat"></div>
+    <div class="guideBtns">
+      <button type="button" id="guideGo" class="primary"></button>
+      <button type="button" id="guideRetake" class="ghost hidden">Retake</button>
+      <button type="button" id="guideSkip" class="ghost">Skip</button>
+      <button type="button" id="guideBack" class="ghost">Back</button>
+      <button type="button" id="guideClose" class="ghost">Close</button>
+    </div>
+  </div>
+</div>
+
 
 <div id="cropModal" class="modal hidden">
   <div class="modal-in">

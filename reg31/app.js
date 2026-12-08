@@ -507,7 +507,7 @@ function drawEntries(ctx, S, opts) {
   text(S.exec_date, 511, 731, 11, 76);
 }
 
-window.__fullText = fullText; window.__ocrCanvas = ocrCanvas; window.__fileToCanvas = fileToCanvas; window.__ocr = (f,p)=>ocr(f,p); window.__vinCand = vinCandidates; window.__buildPdf = buildPdf; window.__parseDoc = parseDocText; window.__compareDoc = compareDoc; window.__collect = collect; window.__mapVpic = mapVpic; window.__evaluate = evaluate;
+window.__fullText = fullText; window.__ocrCanvas = ocrCanvas; window.__fileToCanvas = fileToCanvas; window.__ocr = (f,p)=>ocr(f,p); window.__vinCand = vinCandidates; window.__buildPdf = buildPdf; window.__parseDoc = parseDocText; window.__compareDoc = compareDoc; window.__collect = collect; window.__guide = () => ({ step: guideStep, done: guideDone }); window.__mapVpic = mapVpic; window.__evaluate = evaluate;
 
 /* ---------------- OCR (optional suggestions; you confirm everything) ---------------- */
 let workerPromise = null;
@@ -1025,6 +1025,74 @@ function scheduleVpic() {
   }, 500);
 }
 
+/* ---------------- Guided photo sequence ----------------
+   One fixed order so every job follows the same pattern: VIN, ownership document, door-jamb label, odometer, emission label.
+   Each "Take photo" tap opens the camera for that step's normal photo button; nothing else about the tool changes. */
+const GUIDE = [
+  { key: 'vin',   name: 'VIN',                hint: 'Photograph the VIN plate (dash or windshield). Then read it against the car.' },
+  { key: 'doc',   name: 'Ownership document', hint: 'Title, registration card or MSO/MCO. Fill the page; keep glare off it.' },
+  { key: 'label', name: 'Door-jamb label',    hint: 'The federal certification label on the driver door jamb. Skip it if the vehicle has none.' },
+  { key: 'odo',   name: 'Odometer',           hint: 'The total mileage, not the trip meter. Skip if there is no odometer.' },
+  { key: 'emis',  name: 'Emission label',     hint: 'Under the hood. Skip it if the vehicle has none.' }
+];
+let guideStep = -1, guideDone = {}, guideObs = null;
+function guideRow(i) { return document.querySelector('.photoRow[data-photo="' + GUIDE[i].key + '"]'); }
+function guideRender() {
+  const bar = $('guide'); if (!bar) return;
+  document.body.classList.toggle('guiding', guideStep >= 0);
+  bar.classList.toggle('hidden', guideStep < 0);
+  if (guideStep < 0) return;
+  const last = guideStep >= GUIDE.length;
+  if (last) {
+    $('guideTitle').textContent = 'Photos done';
+    $('guideHint').textContent = 'Now check each field against the vehicle, then work through the sections below and the final check.';
+    $('guideStat').textContent = '';
+    $('guideGo').textContent = 'Review the form'; $('guideSkip').classList.add('hidden'); $('guideBack').classList.remove('hidden');
+    return;
+  }
+  const g = GUIDE[guideStep], done = !!guideDone[g.key];
+  $('guideTitle').textContent = 'Step ' + (guideStep + 1) + ' of ' + GUIDE.length + ': ' + g.name;
+  $('guideHint').textContent = g.hint;
+  const stat = guideRow(guideStep).querySelector('.ocrstat');
+  $('guideStat').textContent = stat ? stat.textContent : '';
+  const nxt = GUIDE[guideStep + 1];
+  $('guideGo').textContent = done ? (nxt ? 'Next: ' + nxt.name + ' ▸' : 'Finish') : '📷 Take photo';
+  $('guideSkip').classList.toggle('hidden', done);
+  $('guideRetake').classList.toggle('hidden', !done);
+  $('guideBack').classList.toggle('hidden', guideStep === 0);
+}
+function guideShow(i) {
+  guideStep = i; guideRender();
+  if (guideObs) { guideObs.disconnect(); guideObs = null; }
+  if (i >= 0 && i < GUIDE.length) {
+    const row = guideRow(i); row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const stat = row.querySelector('.ocrstat');
+    if (stat && window.MutationObserver) { guideObs = new MutationObserver(guideRender); guideObs.observe(stat, { childList: true, characterData: true, subtree: true }); }
+  }
+}
+function guideCamera() { const row = guideRow(guideStep); const inp = row && row.querySelector('input[type=file]'); if (inp) inp.click(); }
+function initGuide() {
+  GUIDE.forEach((g, i) => {
+    const inp = guideRow(i).querySelector('input[type=file]');
+    inp.addEventListener('change', () => { if (inp.files && inp.files[0]) { guideDone[g.key] = true; if (guideStep === i) guideRender(); } });
+  });
+  $('guideStart').onclick = () => {
+    if (collect().gate.some(Boolean)) { $('guideStartMsg').textContent = 'A pre-check item is ticked. Refer this customer to the CHP or DMV; no photos needed.'; return; }
+    $('guideStartMsg').textContent = ''; guideDone = {}; guideShow(0);
+  };
+  $('guideGo').onclick = () => {
+    if (guideStep >= GUIDE.length) { guideShow(-1); const t = $('missBox').classList.contains('hidden') ? $('make_pdf') : $('missBox'); t.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    const g = GUIDE[guideStep];
+    if (!guideDone[g.key]) { guideCamera(); return; }
+    guideShow(guideStep + 1);
+    if (guideStep < GUIDE.length) guideCamera();   // tap Next and the camera opens for the next photo
+  };
+  $('guideRetake').onclick = guideCamera;
+  $('guideSkip').onclick = () => guideShow(guideStep + 1);
+  $('guideBack').onclick = () => guideShow(Math.max(0, guideStep - 1));
+  $('guideClose').onclick = () => guideShow(-1);
+}
+
 /* ---------------- Wire up ---------------- */
 function init() {
   loadSettingsUI(); wireCrop();
@@ -1060,6 +1128,7 @@ function init() {
     }
     inp.addEventListener('change', () => { if (inp.files && inp.files[0]) handlePhoto(row.dataset.photo, inp.files[0], row); });
   });
+  initGuide();
   $('btnSettings').onclick = () => { $('settingsCard').classList.toggle('hidden'); $('logCard').classList.add('hidden'); };
   $('btnLog').onclick = () => { renderLog(); $('logCard').classList.toggle('hidden'); $('settingsCard').classList.add('hidden'); };
   $('saveSettings').onclick = saveSettingsUI;
