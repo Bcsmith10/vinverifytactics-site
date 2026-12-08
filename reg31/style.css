@@ -75,3 +75,9 @@ a.primary.linkbtn{color:#fff}
 .guideBtns .primary{flex:1 1 180px;font-size:17px;padding:13px}
 .guideBtns .ghost{color:#fff;border-color:#6F82B0;padding:10px 12px}
 body.guiding main{padding-bottom:200px}
+
+.practiceBar{background:#FFF1E4;border-bottom:3px solid var(--orange);color:#5A2A00;font-size:14px}
+.practiceIn{max-width:760px;margin:0 auto;padding:8px 12px}
+.practiceBar button{margin-left:6px;padding:5px 10px;font-size:13px}
+.practiceBar summary{cursor:pointer;font-weight:600;margin-top:4px}
+.practiceBar ul{margin:6px 0 2px;padding-left:20px}

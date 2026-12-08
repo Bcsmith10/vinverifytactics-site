@@ -20,6 +20,22 @@
     </div>
   </div>
 </header>
+<div id="practiceBar" class="practiceBar hidden">
+  <div class="practiceIn">
+    <b>PRACTICE MODE</b> &middot; sample car and sample photos. Nothing is saved, and any form you make is stamped PRACTICE.
+    <button type="button" id="practiceExit" class="ghost">Exit practice</button>
+    <details>
+      <summary>What to enter for the sample car</summary>
+      <ul>
+        <li>VIN on the <b>windshield / dash</b>, a <b>metal plate</b>, attached with <b>rivets</b> (rosette or round). VIN condition: <b>appears okay</b>.</li>
+        <li>Model year from the <b>10th digit</b>. Plates on the car: <b>none</b>. Label: agrees with VIN, complies with US FMVSS.</li>
+        <li>Odometer: miles, 5-digit. Emission label: EPA and California.</li>
+        <li>Verified at: any address. Requester: <b>Practice Customer</b>, 123 Sample St. Fee: $125. State last registered: <b>TX</b>.</li>
+        <li>Pre-check: leave every box unticked. Then tick the final checks and make the form.</li>
+      </ul>
+    </details>
+  </div>
+</div>
 
 <main>
 
@@ -73,6 +89,7 @@
   <h2>Photo sequence <span class="tag">same order every job</span></h2>
   <p class="note">VIN, ownership document, door-jamb label, odometer, emission label. Each step opens the camera; skip any that don't apply.</p>
   <button type="button" id="guideStart" class="primary big">Start guided photos</button>
+  <a id="practiceTry" class="ghost linkbtn" href="?practice=1">New here? Try a practice job first</a>
   <div id="guideStartMsg" class="status warnx"></div>
 </section>
 

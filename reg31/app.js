@@ -12,6 +12,14 @@ const LS = {
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
 
+/* ---------------- Practice mode ----------------
+   Opened with ?practice=1. Uses sample photos and a made-up vehicle; nothing is saved to the real draft, job log or settings,
+   the lookup is canned, and every form made is stamped PRACTICE so it can never pass for a real verification. */
+const PRACTICE = /[?&]practice=1\b/.test(location.search);
+const PVIN = '4T1B11HKXJU123456';
+const PRACTICE_VPIC = { ModelYear: '2018', Make: 'TOYOTA', Model: 'Camry', BodyClass: 'Sedan/Saloon', Doors: '4', FuelTypePrimary: 'Gasoline', VehicleType: 'PASSENGER CAR', GVWR: 'Class 1: 6,000 lb or less (2,722 kg or less)', ErrorCode: '0' };
+const PRACTICE_SETTINGS = { name: 'PRACTICE VERIFIER', lic: 'PRACTICE', addr: '1 Practice Way', city: 'Practiceville', state: 'CA', phone: '(555) 555-0100', email: 'practice@example.com', useloc: true };
+
 /* ---------------- VIN helpers ---------------- */
 const TR = {A:1,B:2,C:3,D:4,E:5,F:6,G:7,H:8,J:1,K:2,L:3,M:4,N:5,P:7,R:9,S:2,T:3,U:4,V:5,W:6,X:7,Y:8,Z:9};
 const WT = [8,7,6,5,4,3,2,10,0,9,8,7,6,5,4,3,2];
@@ -58,7 +66,7 @@ function collect() {
   }
   return S;
 }
-function settings() { return Object.assign({ name:'', lic:'', addr:'', city:'', state:'CA', phone:'', email:'', useloc:true }, LS.get('vvt_reg31_settings', {})); }
+function settings() { if (PRACTICE) return Object.assign({}, PRACTICE_SETTINGS); return Object.assign({ name:'', lic:'', addr:'', city:'', state:'CA', phone:'', email:'', useloc:true }, LS.get('vvt_reg31_settings', {})); }
 
 const MAKE_WMI = {"NISSAN": "1N4 1N6 JN1 JN8 3N1 5N1", "TOYOTA": "JT2 JT3 JT4 JTD JTE JTK JTM JTN 4T1 4T3 4T4 2T1 2T3 5TD 5TE 5TF 5TB 3TM 3TY", "LEXUS": "JTH JTJ 2T2", "HONDA": "1HG 2HG JHM 19X 3HG 5J6 5FN 2HK JHL 5FR JH2", "ACURA": "19U JH4", "FORD": "1FA 1FB 1FC 1FD 1FM 1FT 2FA 2FM 2FT 3FA 3FT 1ZV WF0", "CHEVROLET": "1G1 1GC 2G1 3G1 KL1 3GN 1GN 3GC", "GMC": "1GT 3GT 2GT 1GK", "BUICK": "1G4", "CADILLAC": "1G6", "HYUNDAI": "KMH 5NP 5NM KM8", "KIA": "KNA KND KNM 5XY 5XX 3KP", "SUBARU": "JF1 JF2 4S3 4S4", "MAZDA": "JM1 JM3 3MZ 3MD 4F2", "MITSUBISHI": "JA3 JA4 4A3 4A4", "VOLKSWAGEN": "1VW 3VW WVW WVG", "AUDI": "WAU WA1 TRU", "BMW": "WBA WBS WBY 5UX 5YM 4US WB1", "MERCEDES-BENZ": "WDB WDC WDD WDF 4JG 55S W1K W1N", "TESLA": "5YJ 7SA LRW", "VOLVO": "YV1 YV4 7JR", "INFINITI": "JNK JNR 5N3", "JAGUAR": "SAJ", "LAND ROVER": "SAL", "PORSCHE": "WP0 WP1", "MINI": "WMW", "FIAT": "ZFA", "KAWASAKI": "JKA", "YAMAHA": "JYA", "SUZUKI": "JS1 JS2 JS3 JS4", "HARLEY-DAVIDSON": "1HD", "DUCATI": "ZDM", "KTM": "VBK", "TRIUMPH": "SMT"};
 const MAKE_EXTRA = ["CHRYSLER", "DODGE", "JEEP", "RAM", "LINCOLN", "MERCURY", "PONTIAC", "SATURN", "SCION", "GENESIS", "POLESTAR", "RIVIAN", "LUCID"];
@@ -250,6 +258,7 @@ function syncYears(vin) {
 
 /* ---------------- Draft / settings / log ---------------- */
 function saveDraft() {
+  if (PRACTICE) return;
   const S = {};
   IDS.forEach((id) => { if (id !== 'year') S[id] = $(id).value; });
   S.year = $('year').value;
@@ -259,6 +268,7 @@ function saveDraft() {
   LS.set('vvt_reg31_draft', S);
 }
 function loadDraft() {
+  if (PRACTICE) return;
   const S = LS.get('vvt_reg31_draft', null);
   if (!S) return;
   IDS.forEach((id) => { if (S[id] !== undefined && id !== 'year') $(id).value = S[id]; });
@@ -277,6 +287,7 @@ function loadSettingsUI() {
   $('st_useloc').checked = !!s.useloc; $('st_state').value = s.state; $('st_phone').value = s.phone; $('st_email').value = s.email;
 }
 function saveSettingsUI() {
+  if (PRACTICE) return;
   LS.set('vvt_reg31_settings', {
     name: $('st_name').value.trim(), lic: $('st_lic').value.trim(), addr: $('st_addr').value.trim(), city: $('st_city').value.trim(),
     useloc: $('st_useloc').checked, state: $('st_state').value.trim().toUpperCase(), phone: $('st_phone').value.trim(), email: $('st_email').value.trim()
@@ -296,6 +307,7 @@ function renderLog() {
   });
 }
 function logJob(S, dnp) {
+  if (PRACTICE) return;
   const log = LS.get('vvt_reg31_log', []);
   log.push({ date: today(), vin: S.vin, vehicle: [S.year, S.make, S.model].filter(Boolean).join(' '), year: S.year, make: S.make, model: S.model,
     plate: S.plate_type === 'plate' ? S.plate_no : '', plateState: S.plate_type === 'plate' ? S.plate_state : '', lastReg: S.lastreg,
@@ -376,6 +388,7 @@ async function buildPdf(S, opts) {
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
     await pg.render({ canvasContext: ctx, viewport: vp, annotationMode: pdfjs.AnnotationMode.DISABLE }).promise;
     if (n === 1) { ctx.save(); ctx.scale(SC, SC); drawEntries(ctx, S, opts); ctx.restore(); }
+    if (PRACTICE) { ctx.save(); ctx.translate(cv.width / 2, cv.height / 2); ctx.rotate(-0.6); ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(200,30,20,0.28)'; ctx.font = '700 ' + Math.round(cv.width / 9) + 'px Helvetica, Arial, sans-serif'; ctx.fillText('PRACTICE', 0, -cv.width / 20); ctx.font = '700 ' + Math.round(cv.width / 20) + 'px Helvetica, Arial, sans-serif'; ctx.fillText('NOT A VALID VERIFICATION', 0, cv.width / 14); ctx.restore(); }
     const b64 = cv.toDataURL('image/jpeg', 0.93).split(',')[1];
     const bin = atob(b64); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     jpgs.push(u8);
@@ -810,7 +823,27 @@ async function readDocPhoto(img, kind, stat) {
   if (t) { $('s8_type').value = t; stat.textContent += ' Document looks like: ' + $('s8_type').selectedOptions[0].text + '.'; }
 }
 
+function practicePhoto(kind, row) {
+  const th = row.querySelector('.thumb'); th.src = 'practice/' + kind + '.png'; th.classList.remove('hidden');
+  const stat = row.querySelector('.ocrstat'); stat.textContent = 'Practice: reading the sample photo…';
+  setTimeout(() => {
+    const set = (id, v) => { const el = $(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+    if (kind === 'vin') { set('vin', PVIN); stat.textContent = 'Practice: read ' + PVIN + ' from the sample photo. On a real job, compare every character with the car.'; }
+    else if (kind === 'doc') {
+      set('docvin', PVIN); set('s8_type', 'title');
+      docRead = parseDocText('CERTIFICATE OF TITLE 2018 TOYOTA CAMRY 4DR SEDAN VEHICLE ID NO. ' + PVIN + ' OWNER PRACTICE CUSTOMER');
+      renderDocCompare();
+      stat.textContent = 'Practice: read the VIN and document type from the sample title. Look at the comparison below it.';
+    }
+    else if (kind === 'label') { set('s6_status', 'agrees'); set('s6_ind', 'fmvss'); stat.textContent = 'Practice: label VIN matches the vehicle VIN and states FMVSS compliance.'; }
+    else if (kind === 'odo') { set('odo', '48217'); set('odo_unit', 'miles'); set('odo_digits', '5'); stat.textContent = 'Practice: read 48217 miles. On a real job, check it is the total and not the trip meter.'; }
+    else if (kind === 'emis') { set('s9', 'both'); set('s9_family', 'JTYXV02.5BAA'); stat.textContent = 'Practice: label mentions EPA and California; engine family JTYXV02.5BAA.'; }
+    refresh();
+  }, 400);
+}
+
 async function handlePhoto(kind, file, row) {
+  if (PRACTICE) { practicePhoto(kind, row); return; }
   const th = row.querySelector('.thumb'); th.src = URL.createObjectURL(file); th.classList.remove('hidden');
   const stat = row.querySelector('.ocrstat');
   const ocrKind = row.dataset.ocr;
@@ -958,6 +991,7 @@ function mapVpic(r) {
   return m;
 }
 async function vpicLookup(vin) {
+  if (PRACTICE) return { m: vin === PVIN ? mapVpic(PRACTICE_VPIC) : null };
   if (vpicCache[vin]) return vpicCache[vin];
   const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   const timer = ctl ? setTimeout(() => ctl.abort(), 8000) : null;
@@ -1070,7 +1104,7 @@ function guideShow(i) {
     if (stat && window.MutationObserver) { guideObs = new MutationObserver(guideRender); guideObs.observe(stat, { childList: true, characterData: true, subtree: true }); }
   }
 }
-function guideCamera() { const row = guideRow(guideStep); const inp = row && row.querySelector('input[type=file]'); if (inp) inp.click(); }
+function guideCamera() { const row = guideRow(guideStep); if (PRACTICE) { practicePhoto(GUIDE[guideStep].key, row); guideDone[GUIDE[guideStep].key] = true; guideRender(); return; }  const inp = row && row.querySelector('input[type=file]'); if (inp) inp.click(); }
 function initGuide() {
   GUIDE.forEach((g, i) => {
     const inp = guideRow(i).querySelector('input[type=file]');
@@ -1121,7 +1155,7 @@ function init() {
   document.querySelectorAll('.photoRow').forEach((row) => {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.className = 'hidden';
     row.appendChild(inp);
-    row.querySelector('.cam').addEventListener('click', () => inp.click());
+    row.querySelector('.cam').addEventListener('click', () => { if (PRACTICE) practicePhoto(row.dataset.photo, row); else inp.click(); });
     if (['vin', 'docvin', 'odo'].includes(row.dataset.ocr)) {
       const bb = document.createElement('button'); bb.type = 'button'; bb.className = 'ghost boxbtn hidden'; bb.textContent = '✂ Box the text';
       bb.addEventListener('click', () => openCrop(row.dataset.ocr)); row.insertBefore(bb, row.querySelector('.ocrstat'));
@@ -1129,6 +1163,11 @@ function init() {
     inp.addEventListener('change', () => { if (inp.files && inp.files[0]) handlePhoto(row.dataset.photo, inp.files[0], row); });
   });
   initGuide();
+  if (PRACTICE) {
+    $('practiceBar').classList.remove('hidden'); $('practiceTry').classList.add('hidden'); $('btnSettings').classList.add('hidden'); $('btnLog').classList.add('hidden');
+    $('practiceExit').onclick = () => { location.href = location.pathname; };
+    document.title = 'PRACTICE - REG 31 Assistant';
+  }
   $('btnSettings').onclick = () => { $('settingsCard').classList.toggle('hidden'); $('logCard').classList.add('hidden'); };
   $('btnLog').onclick = () => { renderLog(); $('logCard').classList.toggle('hidden'); $('settingsCard').classList.add('hidden'); };
   $('saveSettings').onclick = saveSettingsUI;
@@ -1142,7 +1181,7 @@ function init() {
       const out = await buildPdf(S, { dnp });
       const url = URL.createObjectURL(new Blob([out], { type: 'application/pdf' }));
       $('pdfLink').href = url;
-      const dl = $('pdfDl'); dl.href = url; dl.download = 'REG31-' + (S.vin || 'form') + '.pdf';
+      const dl = $('pdfDl'); dl.href = url; dl.download = (PRACTICE ? 'PRACTICE-' : '') + 'REG31-' + (S.vin || 'form') + '.pdf';
       $('pdfOut').classList.remove('hidden');
       logJob(S, dnp);
       window.__lastPdf = out;
