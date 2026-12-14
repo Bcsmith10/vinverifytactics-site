@@ -18,7 +18,7 @@ const LS = {
 const PRACTICE = /[?&]practice=1\b/.test(location.search);
 const PVIN = '4T1B11HKXJU123456';
 const PRACTICE_VPIC = { ModelYear: '2018', Make: 'TOYOTA', Model: 'Camry', BodyClass: 'Sedan/Saloon', Doors: '4', FuelTypePrimary: 'Gasoline', VehicleType: 'PASSENGER CAR', GVWR: 'Class 1: 6,000 lb or less (2,722 kg or less)', ErrorCode: '0' };
-const PRACTICE_SETTINGS = { name: 'PRACTICE VERIFIER', lic: 'PRACTICE', addr: '1 Practice Way', city: 'Practiceville', state: 'CA', phone: '(555) 555-0100', email: 'practice@example.com', useloc: true };
+const PRACTICE_SETTINGS = { name: 'PRACTICE VERIFIER', lic: 'PRACTICE', addr: '1 Practice Way', city: 'Practiceville', state: 'CA', phone: '(555) 555-0100', email: 'practice@example.com', useloc: true, z1a: '125', z1b: '70', z2a: '140', z2b: '75', z3a: '175', z3b: '95' };
 
 /* ---------------- VIN helpers ---------------- */
 const TR = {A:1,B:2,C:3,D:4,E:5,F:6,G:7,H:8,J:1,K:2,L:3,M:4,N:5,P:7,R:9,S:2,T:3,U:4,V:5,W:6,X:7,Y:8,Z:9};
@@ -66,7 +66,19 @@ function collect() {
   }
   return S;
 }
-function settings() { if (PRACTICE) return Object.assign({}, PRACTICE_SETTINGS); return Object.assign({ name:'', lic:'', addr:'', city:'', state:'CA', phone:'', email:'', useloc:true }, LS.get('vvt_reg31_settings', {})); }
+function settings() { if (PRACTICE) return Object.assign({}, PRACTICE_SETTINGS); return Object.assign({ name:'', lic:'', addr:'', city:'', state:'CA', phone:'', email:'', useloc:true, z1a:'125', z1b:'70', z2a:'140', z2b:'75', z3a:'175', z3b:'95' }, LS.get('vvt_reg31_settings', {})); }
+const FEE_KEYS = ['z1a', 'z1b', 'z2a', 'z2b', 'z3a', 'z3b'];
+function renderFeeChips() {
+  const box = $('feeChips'); if (!box) return;
+  const st = settings(); box.innerHTML = '';
+  FEE_KEYS.forEach((k) => {
+    const v = String(st[k] || '').replace(/[^0-9.]/g, ''); if (!v) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + ($('fee').value === v ? ' on' : '');
+    b.textContent = 'Zone ' + k[1] + (k[2] === 'b' ? ' add\u2019l' : '') + ' $' + v;
+    b.onclick = () => { $('fee').value = v; $('fee').dispatchEvent(new Event('input', { bubbles: true })); renderFeeChips(); };
+    box.appendChild(b);
+  });
+}
 
 const MAKE_WMI = {"NISSAN": "1N4 1N6 JN1 JN8 3N1 5N1", "TOYOTA": "JT2 JT3 JT4 JTD JTE JTK JTM JTN 4T1 4T3 4T4 2T1 2T3 5TD 5TE 5TF 5TB 3TM 3TY", "LEXUS": "JTH JTJ 2T2", "HONDA": "1HG 2HG JHM 19X 3HG 5J6 5FN 2HK JHL 5FR JH2", "ACURA": "19U JH4", "FORD": "1FA 1FB 1FC 1FD 1FM 1FT 2FA 2FM 2FT 3FA 3FT 1ZV WF0", "CHEVROLET": "1G1 1GC 2G1 3G1 KL1 3GN 1GN 3GC", "GMC": "1GT 3GT 2GT 1GK", "BUICK": "1G4", "CADILLAC": "1G6", "HYUNDAI": "KMH 5NP 5NM KM8", "KIA": "KNA KND KNM 5XY 5XX 3KP", "SUBARU": "JF1 JF2 4S3 4S4", "MAZDA": "JM1 JM3 3MZ 3MD 4F2", "MITSUBISHI": "JA3 JA4 4A3 4A4", "VOLKSWAGEN": "1VW 3VW WVW WVG", "AUDI": "WAU WA1 TRU", "BMW": "WBA WBS WBY 5UX 5YM 4US WB1", "MERCEDES-BENZ": "WDB WDC WDD WDF 4JG 55S W1K W1N", "TESLA": "5YJ 7SA LRW", "VOLVO": "YV1 YV4 7JR", "INFINITI": "JNK JNR 5N3", "JAGUAR": "SAJ", "LAND ROVER": "SAL", "PORSCHE": "WP0 WP1", "MINI": "WMW", "FIAT": "ZFA", "KAWASAKI": "JKA", "YAMAHA": "JYA", "SUZUKI": "JS1 JS2 JS3 JS4", "HARLEY-DAVIDSON": "1HD", "DUCATI": "ZDM", "KTM": "VBK", "TRIUMPH": "SMT"};
 const MAKE_EXTRA = ["CHRYSLER", "DODGE", "JEEP", "RAM", "LINCOLN", "MERCURY", "PONTIAC", "SATURN", "SCION", "GENESIS", "POLESTAR", "RIVIAN", "LUCID"];
@@ -187,6 +199,7 @@ function refresh() {
   } else setStatus(ds, '', '');
 
   renderDocCompare();
+  renderFeeChips();
   renderFinal(collect());
   const E = evaluate(collect());
   showList($('stopBox'), 'Do not sign this as a private verifier:', E.stops, true);
@@ -213,7 +226,7 @@ function renderFinal(S) {
   const lkey = [S.s6_status, S.s6_ind, S.s9, S.s9_family].join('|');
   if (lastLabel !== null && lkey !== lastLabel) $('cf_label').checked = false;
   lastLabel = lkey;
-  const NAMES = { make: 'Make', model: 'Model', cat: 'Category', btm: 'Body type', motive: 'Fuel' };
+  const NAMES = { make: 'Make', model: 'Model', cat: 'Category', btm: 'Body type', motive: 'Fuel', req_name: 'Owner', req_addr: 'Owner address', plate_type: 'Plates', plate_no: 'Plate', plate_state: 'Plate state', plate_exp: 'Plate expires', lastreg: 'Last registered' };
   $('vpicFinal').classList.toggle('hidden', !vp.length);
   $('cfVpicRow').classList.toggle('hidden', !vp.length);
   $('vpicFinal').textContent = vp.length ? 'Auto-filled, check against the vehicle and the document: ' + vp.map((e) => (NAMES[e.id] || e.id) + ' ' + (e.tagName === 'SELECT' ? (e.options[e.selectedIndex] || {}).text : e.value)).join(' · ') : '';
@@ -230,8 +243,48 @@ function showList(el, title, arr, isStop) {
   if (!arr.length) return;
   const b = document.createElement('b'); b.textContent = title; el.appendChild(b);
   const ul = document.createElement('ul');
-  arr.forEach((t) => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+  const jump = el.id === 'missBox';
+  arr.forEach((t) => {
+    const li = document.createElement('li'); li.textContent = t;
+    const tgt = jump && missTarget(t);
+    if (tgt) { li.className = 'jump'; li.onclick = () => jumpTo(tgt); }
+    ul.appendChild(li);
+  });
   el.appendChild(ul);
+  if (jump) { const n = document.createElement('div'); n.className = 'note'; n.textContent = 'Tap an item to go to it.'; el.appendChild(n); }
+}
+// "What's left": each missing item jumps to its field; a floating button brings you back to the list.
+function missTarget(t) {
+  const S = collect();
+  const MAP = [[/^VIN/, 'vin'], [/^Category/, 'cat'], [/^Model year/, 'year'], [/^Make/, 'make'], [/^Model or series/, 'model'], [/^Body type/, 'btm'],
+    [/wheels/, 'wheels'], [/^Motive/, 'motive'], [/^Engine number/, 'engno'], [/^OHV/, 'ohv_type'], [/^Plate number/, 'plate_no'], [/^BTM "VA"/, 'btmva'],
+    [/^Section 1/, 's1'], [/^Section 2/, 's2'], [/^Section 3/, 's3'], [/^Section 4 \(engine/, 's4_eng'], [/^Section 4/, 's4_vin'], [/^Section 6/, 's6_status'],
+    [/^Odometer/, 'odo'], [/^Section 8 \(document cond/, 's8_cond'], [/^Section 8/, 's8_type'], [/^Section 9/, 's9'], [/^Remarks/, 'remarks'],
+    [/^Where you verified/, 'loc_street'], [/^Date signed/, 'exec_date'], [/^Final check: confirm the VIN/, 'cf_vin'], [/^Final check: confirm the odo/, 'cf_odo'],
+    [/^Final check: confirm the blue/, 'cf_vpic'], [/^Final check/, 'cf_label'], [/verifier info/, '#settings']];
+  if (/^Job record/.test(t)) return !S.req_name ? 'req_name' : !S.req_addr ? 'req_addr' : !S.fee ? 'fee' : 'lastreg';
+  const hit = MAP.find((m) => m[0].test(t));
+  return hit ? hit[1] : '';
+}
+function jumpTo(id) {
+  if (id === '#settings') { loadSettingsUI(); $('settingsCard').classList.remove('hidden'); $('settingsCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); showBackToList(); return; }
+  const el = $(id); if (!el) return;
+  const vis = el.offsetParent ? el : (el.closest('label') || el.closest('section'));
+  vis.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const ring = el.offsetParent ? el : vis; ring.classList.add('flash'); setTimeout(() => ring.classList.remove('flash'), 1800);
+  if (el.offsetParent && el.focus) setTimeout(() => { try { el.focus({ preventScroll: true }); } catch (e) {} }, 350);
+  showBackToList();
+}
+function showBackToList() {
+  let b = $('backToList');
+  if (!b) {
+    b = document.createElement('button'); b.type = 'button'; b.id = 'backToList'; b.className = 'primary backToList';
+    b.onclick = () => { const t = $('missBox').classList.contains('hidden') ? $('make_pdf') : $('missBox'); t.scrollIntoView({ behavior: 'smooth', block: 'center' }); b.classList.add('hidden'); };
+    document.body.appendChild(b);
+  }
+  const n = evaluate(collect()).miss.length;
+  b.textContent = n ? '↓ What\u2019s left (' + n + ')' : '↓ Create the form';
+  b.classList.remove('hidden');
 }
 
 let lastVinForYears = null;
@@ -265,6 +318,7 @@ function saveDraft() {
   CHECKS.forEach((id) => { S[id] = $(id).checked; });
   S.gate = Array.from(document.querySelectorAll('.gate')).map((c) => c.checked);
   S._vpic = Array.from(document.querySelectorAll('.vpic')).map((e) => e.id);
+  S._vdoc = Array.from(document.querySelectorAll('.vpic[data-src="doc"]')).map((e) => e.id);
   LS.set('vvt_reg31_draft', S);
 }
 function loadDraft() {
@@ -273,7 +327,7 @@ function loadDraft() {
   if (!S) return;
   IDS.forEach((id) => { if (S[id] !== undefined && id !== 'year') $(id).value = S[id]; });
   CHECKS.forEach((id) => { if (S[id] !== undefined) $(id).checked = !!S[id]; });
-  (S._vpic || []).forEach((id) => { const el = $(id); if (el) { el.classList.add('vpic'); el.dataset.vpic = '1'; } });
+  (S._vpic || []).forEach((id) => { const el = $(id); if (el) { el.classList.add('vpic'); el.dataset.vpic = '1'; if ((S._vdoc || []).includes(id)) el.dataset.src = 'doc'; } });
   (S.gate || []).forEach((v, i) => { const c = document.querySelectorAll('.gate')[i]; if (c) c.checked = !!v; });
   const v = ($('vin').value || '').toUpperCase();
   syncYears(v);
@@ -285,13 +339,16 @@ function loadSettingsUI() {
   const s = settings();
   $('st_name').value = s.name; $('st_lic').value = s.lic; $('st_addr').value = s.addr; $('st_city').value = s.city;
   $('st_useloc').checked = !!s.useloc; $('st_state').value = s.state; $('st_phone').value = s.phone; $('st_email').value = s.email;
+  FEE_KEYS.forEach((k) => { $('st_' + k).value = s[k] || ''; });
 }
 function saveSettingsUI() {
   if (PRACTICE) return;
   LS.set('vvt_reg31_settings', {
     name: $('st_name').value.trim(), lic: $('st_lic').value.trim(), addr: $('st_addr').value.trim(), city: $('st_city').value.trim(),
-    useloc: $('st_useloc').checked, state: $('st_state').value.trim().toUpperCase(), phone: $('st_phone').value.trim(), email: $('st_email').value.trim()
+    useloc: $('st_useloc').checked, state: $('st_state').value.trim().toUpperCase(), phone: $('st_phone').value.trim(), email: $('st_email').value.trim(),
+    z1a: $('st_z1a').value.trim(), z1b: $('st_z1b').value.trim(), z2a: $('st_z2a').value.trim(), z2b: $('st_z2b').value.trim(), z3a: $('st_z3a').value.trim(), z3b: $('st_z3b').value.trim()
   });
+  renderFeeChips();
   $('settingsCard').classList.add('hidden');
   refresh();
 }
@@ -520,7 +577,7 @@ function drawEntries(ctx, S, opts) {
   text(S.exec_date, 511, 731, 11, 76);
 }
 
-window.__fullText = fullText; window.__ocrCanvas = ocrCanvas; window.__fileToCanvas = fileToCanvas; window.__ocr = (f,p)=>ocr(f,p); window.__vinCand = vinCandidates; window.__buildPdf = buildPdf; window.__parseDoc = parseDocText; window.__compareDoc = compareDoc; window.__collect = collect; window.__guide = () => ({ step: guideStep, done: guideDone }); window.__mapVpic = mapVpic; window.__evaluate = evaluate;
+window.__fullText = fullText; window.__ocrCanvas = ocrCanvas; window.__fileToCanvas = fileToCanvas; window.__ocr = (f,p)=>ocr(f,p); window.__vinCand = vinCandidates; window.__buildPdf = buildPdf; window.__parseDoc = parseDocText; window.__parseDocFields = (t) => parseDocFields(t); window.__pageWords = pageWords; window.__columnText = columnText; window.__compareDoc = compareDoc; window.__collect = collect; window.__guide = () => ({ step: guideStep, done: guideDone }); window.__mapVpic = mapVpic; window.__evaluate = evaluate;
 
 /* ---------------- OCR (optional suggestions; you confirm everything) ---------------- */
 let workerPromise = null;
@@ -665,6 +722,37 @@ function applyOdo(found, stat) {
 }
 
 
+// Page read with word positions, so two-column documents (owner | lienholder, label | value) can be read column by column.
+async function pageWords(img, psm) {
+  const w = await getWorker();
+  await w.setParameters({ tessedit_char_whitelist: '', tessedit_pageseg_mode: psm || '12' });
+  const r = await w.recognize(Reader.flatCanvas(img));
+  const words = (r.data.words || []).filter((x) => x.text && x.text.trim() && x.confidence > 20)
+    .map((x) => ({ t: x.text.toUpperCase(), x0: x.bbox.x0, y0: x.bbox.y0, x1: x.bbox.x1, y1: x.bbox.y1 }));
+  return { text: (r.data.text || '').toUpperCase(), words };
+}
+function columnText(words) {
+  if (!words.length) return '';
+  const hs = words.map((w) => w.y1 - w.y0).sort((a, b) => a - b); const h = Math.max(6, hs[hs.length >> 1] || 10);
+  const rows = [];
+  words.slice().sort((a, b) => (a.y0 + a.y1) - (b.y0 + b.y1)).forEach((w) => {
+    const cy = (w.y0 + w.y1) / 2; const r = rows.find((q) => Math.abs(q.cy - cy) < h * 0.6);
+    if (r) { r.w.push(w); r.cy = (r.cy * (r.w.length - 1) + cy) / r.w.length; } else rows.push({ cy, w: [w] });
+  });
+  const segs = [];
+  rows.forEach((r) => { r.w.sort((a, b) => a.x0 - b.x0); let cur = null;
+    r.w.forEach((w) => { if (cur && w.x0 - cur.x1 < h * 1.8) { cur.t += ' ' + w.t; cur.x1 = w.x1; } else { cur = { t: w.t, x0: w.x0, x1: w.x1, cy: r.cy }; segs.push(cur); } }); });
+  const cols = [];
+  segs.sort((a, b) => a.x0 - b.x0).forEach((sg) => { const c = cols.find((q) => Math.abs(q.x - sg.x0) < h * 2.5); if (c) c.s.push(sg); else cols.push({ x: sg.x0, s: [sg] }); });
+  return cols.sort((a, b) => a.x - b.x).map((c) => c.s.sort((a, b) => a.cy - b.cy).map((sg) => sg.t).join('\n')).join('\n\n');
+}
+function mergeDocFields(list) {
+  const F = {};
+  list.forEach((x) => { if (!x) return;
+    if (!F.owner && x.owner) { F.owner = x.owner; F.ownerAddr = x.ownerAddr; }
+    ['state', 'plate', 'exp'].forEach((k) => { if (!F[k] && x[k]) F[k] = x[k]; }); });
+  return F;
+}
 async function fullText(img, psm) {
   const fc = Reader.flatCanvas(img);
   return (await ocrCanvas(fc, { tessedit_char_whitelist: '', tessedit_pageseg_mode: psm || '12' })).toUpperCase();
@@ -788,6 +876,120 @@ function compareDoc(D, v) {
   }
   return rows;
 }
+// ---- Read the job-record details off the ownership document (owner, address, plate, expiration, issuing state) ----
+// Every value is a suggestion: it is filled in blue and must be confirmed in the final check. Layouts differ by state,
+// so anything not found is simply left for you to type.
+const US_STATES = {ALABAMA:'AL',ALASKA:'AK',ARIZONA:'AZ',ARKANSAS:'AR',CALIFORNIA:'CA',COLORADO:'CO',CONNECTICUT:'CT',DELAWARE:'DE','DISTRICT OF COLUMBIA':'DC',FLORIDA:'FL',GEORGIA:'GA',HAWAII:'HI',IDAHO:'ID',ILLINOIS:'IL',INDIANA:'IN',IOWA:'IA',KANSAS:'KS',KENTUCKY:'KY',LOUISIANA:'LA',MAINE:'ME',MARYLAND:'MD',MASSACHUSETTS:'MA',MICHIGAN:'MI',MINNESOTA:'MN',MISSISSIPPI:'MS',MISSOURI:'MO',MONTANA:'MT',NEBRASKA:'NE',NEVADA:'NV','NEW HAMPSHIRE':'NH','NEW JERSEY':'NJ','NEW MEXICO':'NM','NEW YORK':'NY','NORTH CAROLINA':'NC','NORTH DAKOTA':'ND',OHIO:'OH',OKLAHOMA:'OK',OREGON:'OR',PENNSYLVANIA:'PA','RHODE ISLAND':'RI','SOUTH CAROLINA':'SC','SOUTH DAKOTA':'SD',TENNESSEE:'TN',TEXAS:'TX',UTAH:'UT',VERMONT:'VT',VIRGINIA:'VA',WASHINGTON:'WA','WEST VIRGINIA':'WV',WISCONSIN:'WI',WYOMING:'WY'};
+const STATE_CODES = new Set(Object.values(US_STATES));
+const MONTHS = {JAN:1,FEB:2,MAR:3,APR:4,MAY:5,JUN:6,JUL:7,AUG:8,SEP:9,SEPT:9,OCT:10,NOV:11,DEC:12};
+const NAME_STOP = /\b(TITLE|CERTIFICATE|VEHICLE|DEPARTMENT|DEPT|STATE OF|COMMONWEALTH|MOTOR|OWNER|OWNERS|LIEN|LIENHOLDER|ADDRESS|MAKE|MODEL|YEAR|PLATE|REGISTRATION|ISSUE|ISSUED|DATE|VIN|BODY|COLOR|WEIGHT|ODOMETER|SIGNATURE|COUNTY|DIVISION|BUREAU|REVENUE|TRANSPORTATION|SECRETARY|EXPIRES|EXPIRATION|FEES?|TAX|CLASS|TYPE|NUMBER|MAIL|RETURN|SERVICE|POSTMASTER|BOX|OFFICE|IDENTIFICATION|BRAND|MILES|VALID|RECEIPT|FIRST|SECOND|SECURITY|INTEREST)\b/;
+function parseDocFields(text) {
+  const T = (text || '').toUpperCase().replace(/[|]/g, 'I').replace(/[ \t]+/g, ' ');
+  const lines = T.split(/\n/).map((l) => l.trim()).filter(Boolean);
+  const F = {};
+  // Issuing state: a full state name in the heading ("STATE OF TEXAS", "NEVADA DEPARTMENT OF MOTOR VEHICLES") scores highest.
+  const names = Object.keys(US_STATES).sort((a, b) => b.length - a.length);
+  const score = {};
+  lines.forEach((l, i) => {
+    let rest = l;
+    names.forEach((n) => {
+      const re = new RegExp('(^|[^A-Z])' + n.replace(/ /g, '\\s?') + '(?=[^A-Z]|$)', 'g');
+      if (!re.test(rest)) return;
+      rest = rest.replace(re, ' ');
+      const c = US_STATES[n];
+      let s = 1;
+      if (new RegExp('(STATE|COMMONWEALTH) OF\\s?' + n.replace(/ /g, '\\s?')).test(l)) s += 4;
+      if (new RegExp(n.replace(/ /g, '\\s?') + '\\s?(DEPARTMENT|DEPT|DMV|DIVISION|BUREAU|MOTOR|CERTIFICATE|VEHICLE|REGISTRATION|TITLE)').test(l)) s += 4;
+      if (i < 4) s += 2;
+      score[c] = (score[c] || 0) + s;
+    });
+  });
+  const best = Object.keys(score).sort((a, b) => score[b] - score[a])[0];
+  if (best) F.state = best;
+
+  // Plate number: after a plate label on the same line, or the next line when the label is a column heading.
+  const PLATE_LBL = /(LICENSE\s?PLATE|LIC\.?\s?PLATE|PLATE\s?(?:NO\.?|NUMBER|#)?|TAG\s?(?:NO\.?|NUMBER|#)?|LICENSE\s?(?:NO\.?|NUMBER|#)|LIC\.?\s?(?:NO\.?|NUMBER|#))\s?[:#.]?\s?/;
+  const plateLike = (w) => w && /^[A-Z0-9]{2,8}$/.test(w) && /\d/.test(w) && /[A-Z]/.test(w) && !/^\d{5}$/.test(w) && !STATE_CODES.has(w);
+  for (let i = 0; i < lines.length && !F.plate; i++) {
+    const m = lines[i].match(PLATE_LBL); if (!m) continue;
+    const after = lines[i].slice(m.index + m[0].length).replace(/^(TYPE|CLASS)\b.*/, '');
+    // a plate may be printed with one space or dash in it ("832 TRW", "ABC-1234")
+    const firstPlate = (str, anywhere) => {
+      const w = str.split(/[\s:\-]+/).filter(Boolean);
+      for (let k = 0; k < (anywhere ? w.length : 1); k++) {
+        if (plateLike(w[k])) return w[k];
+        if (w[k + 1] && (w[k] + w[k + 1]).length <= 8 && /^[A-Z0-9]+$/.test(w[k] + w[k + 1]) && !/^\d+$/.test(w[k + 1]) && plateLike(w[k] + w[k + 1])) return w[k] + w[k + 1];
+      }
+      return '';
+    };
+    F.plate = firstPlate(after, false) || (lines[i + 1] ? firstPlate(lines[i + 1], true) : '');
+    if (!F.plate) delete F.plate;
+  }
+
+  // Expiration (registration cards): MM/DD/YYYY, MM/YYYY, MM/YY or "MAR 2027" after an expiration label → MM/YYYY.
+  const EXP_LBL = /(EXPIRATION\s?DATE|EXPIRATION|EXPIRES|EXP\.?\s?DATE|REG\.?\s?EXP\w*|VALID\s?(?:THRU|THROUGH|UNTIL|TO)|EXP\b\.?)/;
+  const toMY = (s) => {
+    let m = s.match(/\b(0?[1-9]|1[0-2])\s?[\/\-.]\s?(?:[0-3]?\d\s?[\/\-.]\s?)?((?:19|20)?\d{2})\b/);
+    if (m) { let y = +m[2]; if (y < 100) y += 2000; return String(+m[1]).padStart(2, '0') + '/' + y; }
+    m = s.match(/\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEPT?|OCT|NOV|DEC)[A-Z]*\.?\s?(?:[0-3]?\d,?\s?)?((?:19|20)\d{2})\b/);
+    if (m) return String(MONTHS[m[1]]).padStart(2, '0') + '/' + m[2];
+    return '';
+  };
+  for (let i = 0; i < lines.length && !F.exp; i++) {
+    const m = lines[i].match(EXP_LBL); if (!m) continue;
+    F.exp = toMY(lines[i].slice(m.index + m[0].length)) || (lines[i + 1] ? toMY(lines[i + 1]) : '');
+  }
+  if (F.exp) { const [mm, yy] = F.exp.split('/').map(Number); if (yy < 1990 || yy > new Date().getFullYear() + 3 || mm < 1) delete F.exp; }
+
+  // Owner name and address: a "CITY ST 12345" line, a street line above it, and a name line above that.
+  const CSZ = /^(.*?[A-Z][A-Z .'\-]*?),?\s([A-Z]{2})\.?\s(\d{5})(?:\s?-\s?\d{4})?\b/;
+  const looksName = (l) => l && /^[A-Z][A-Z ,.'&\-]{3,}$/.test(l) && l.trim().split(/\s+/).length >= 2 && !NAME_STOP.test(l);
+  const looksStreet = (l) => l && (/^\d{1,6}[A-Z]?\s[A-Z0-9]/.test(l) || /\bP\.?\s?O\.?\s?BOX\b/.test(l));
+  const blocks = [];
+  lines.forEach((l, i) => {
+    const m = l.match(CSZ); if (!m || !STATE_CODES.has(m[2])) return;
+    let city = m[1].trim(), street = '', nameLn = '', si = -1;
+    // street may share the line with the city ("123 MAIN ST AUSTIN TX 78701") — keep it as one address line then
+    if (looksStreet(city)) { street = city; city = ''; si = i; }
+    else if (looksStreet(lines[i - 1])) { street = lines[i - 1]; si = i - 1; }
+    else if (looksStreet(lines[i - 2]) && !looksName(lines[i - 1])) { street = lines[i - 2] + ' ' + lines[i - 1]; si = i - 2; }
+    if (si < 0) return;
+    let nm = lines[si - 1] || '';
+    const lbl = nm.match(/^(?:REGISTERED\s)?OWNERS?(?:\(S\))?(?:\sNAME)?\s?[:.]?\s?(.*)$/);
+    if (lbl) nm = lbl[1];
+    if (!looksName(nm) && looksName(lines[si - 2]) && !looksName(lines[si - 1])) nm = lines[si - 2];
+    if (!looksName(nm)) return;
+    // second owner on the next line up ("AND"/"OR" lines) is kept with the first
+    const up = lines[si - 2];
+    if (looksName(up) && (/^(AND|OR|&)\b/.test(nm) || /\b(AND|OR|&)$/.test(up)) && !/OWNER/.test(up)) nm = up + ' ' + nm;
+    const ctx = lines.slice(Math.max(0, si - 4), si).join(' ');
+    blocks.push({ name: nm.replace(/\s{2,}/g, ' ').trim(), addr: (street + (city ? ', ' + city + ',' : '') + ' ' + m[2] + ' ' + m[3]).replace(/\s{2,}/g, ' ').trim(),
+      owner: /OWNER/.test(ctx) && !/LIEN|SECURED|MAIL\s?TO/.test(ctx), lien: /LIEN|SECURED PARTY|SECURITY INTEREST/.test(ctx) });
+  });
+  const pick = blocks.find((b) => b.owner) || blocks.find((b) => !b.lien);
+  if (pick) { F.owner = pick.name; F.ownerAddr = pick.addr; }
+  // no state named on the page: fall back to the owner's address state (usually the state that issued it); confirmed like the rest
+  if (!F.state && pick) { const sc = pick.addr.match(/\b([A-Z]{2}) \d{5}$/); if (sc) F.state = sc[1]; }
+  return F;
+}
+function applyDocFields(F, docType) {
+  const filled = [];
+  const put = (id, v, label) => { if (v && setSuggest(id, v, 'doc')) filled.push(label); };
+  // an MSO/MCO shows the manufacturer's address, not the owner's
+  if (docType !== 'msomco') { put('req_name', F.owner, 'owner name'); put('req_addr', F.ownerAddr, 'owner address'); }
+  if (F.plate) {
+    const pt = $('plate_type');
+    if ((pt.value === 'none' || pt.dataset.vpic === '1') && !$('plate_no').value) { pt.value = 'plate'; pt.dataset.vpic = '1'; pt.dataset.src = 'doc'; pt.classList.add('vpic'); pt.dispatchEvent(new Event('change', { bubbles: true })); }
+    put('plate_no', F.plate, 'plate');
+    if (F.state) put('plate_state', F.state, 'plate state');
+    if (F.exp) put('plate_exp', F.exp, 'expiration');
+  }
+  // State last registered: the issuing state of a title or registration; an MSO/MCO means the vehicle was never registered.
+  if (docType === 'msomco') put('lastreg', 'NONE', 'state last registered (none, new vehicle)');
+  else if (F.state && (docType === 'reg' || docType === 'title')) put('lastreg', F.state, 'state last registered');
+  return filled;
+}
+
 let docRead = null;
 function renderDocCompare() {
   const box = $('docCompare'); if (!box) return;
@@ -806,12 +1008,15 @@ function renderDocCompare() {
 async function readDocPhoto(img, kind, stat) {
   const vinRes = await readVinFromLines(img);
   applyVin(kind, vinRes, stat);
-  const text = await fullText(img);
+  const page = await pageWords(img, '12');
+  const text = page.text;
   docRead = parseDocText(text);
   if (!vinRes.good.length) {
     // Page-style documents: the line finder is built for plates, so also look for a valid VIN in the page text.
-    const toks = (text.match(/[A-Z0-9]{17}/g) || []).concat((text.replace(/[ \t]+/g, '').match(/[A-Z0-9]{17}/g) || []));
-    const hit = toks.find(vinValid);
+    // OCR reads 0 as O on many fonts (VINs never use I, O or Q). Positions 14-17 are always digits, which rules out chance hits like dates.
+    const fix = (x) => x.replace(/O/g, '0').replace(/I/g, '1').replace(/Q/g, '0');
+    const toks = (text.match(/[A-Z0-9]{17}/g) || []).concat((text.replace(/[ \t]+/g, '').match(/[A-Z0-9]{17}/g) || [])).map(fix);
+    const hit = toks.find((x) => vinValid(x) && /\d{4}$/.test(x));
     if (hit) { $('docvin').value = hit; stat.textContent = 'Read from the document — check it against the photo.'; refresh(); }
   }
   renderDocCompare();
@@ -821,7 +1026,16 @@ async function readDocPhoto(img, kind, stat) {
   else if (/CERTIFICATE OF TITLE|\bTITLE\b/.test(text)) t = 'title';
   else if (/REGISTRATION/.test(text)) t = 'reg';
   if (t) { $('s8_type').value = t; stat.textContent += ' Document looks like: ' + $('s8_type').selectedOptions[0].text + '.'; }
+  // Job-record details. The sparse page read loses line order on some layouts, so read the page again as a block if needed.
+  // Column-by-column first (keeps an owner's address apart from a lienholder's), then the page as read.
+  let F = mergeDocFields([parseDocFields(columnText(page.words)), parseDocFields(text)]);
+  if (!F.owner || (t === 'reg' && (!F.plate || !F.exp))) F = mergeDocFields([F, parseDocFields(await fullText(img, '4'))]);
+  lastDocFields = F;
+  const filled = applyDocFields(F, t || $('s8_type').value);
+  stat.textContent += filled.length ? ' Filled in blue: ' + filled.join(', ') + '. Confirm them against the document.' : ' Owner and plate not found on this document; type them in the job record.';
+  refresh();
 }
+let lastDocFields = null;
 
 function practicePhoto(kind, row) {
   const th = row.querySelector('.thumb'); th.src = 'practice/' + kind + '.png'; th.classList.remove('hidden');
@@ -830,10 +1044,12 @@ function practicePhoto(kind, row) {
     const set = (id, v) => { const el = $(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
     if (kind === 'vin') { set('vin', PVIN); stat.textContent = 'Practice: read ' + PVIN + ' from the sample photo. On a real job, compare every character with the car.'; }
     else if (kind === 'doc') {
-      set('docvin', PVIN); set('s8_type', 'title');
-      docRead = parseDocText('CERTIFICATE OF TITLE 2018 TOYOTA CAMRY 4DR SEDAN VEHICLE ID NO. ' + PVIN + ' OWNER PRACTICE CUSTOMER');
+      set('docvin', PVIN); set('s8_type', 'reg');
+      const ptxt = 'SAMPLE STATE VEHICLE REGISTRATION\nPLATE NO PRC4821\nEXPIRES 03/2027\nYEAR / MAKE 2018 TOYOTA\nMODEL CAMRY 4DR SEDAN\nVIN ' + PVIN + '\nREGISTERED OWNER\nPRACTICE CUSTOMER\n123 SAMPLE ST\nANYTOWN, NV 89501';
+      docRead = parseDocText(ptxt);
+      const pf = applyDocFields(parseDocFields(ptxt), 'reg');
       renderDocCompare();
-      stat.textContent = 'Practice: read the VIN and document type from the sample title. Look at the comparison below it.';
+      stat.textContent = 'Practice: read the VIN and document type from the sample registration, and filled in blue: ' + pf.join(', ') + '. Look at the comparison below it.';
     }
     else if (kind === 'label') { set('s6_status', 'agrees'); set('s6_ind', 'fmvss'); stat.textContent = 'Practice: label VIN matches the vehicle VIN and states FMVSS compliance.'; }
     else if (kind === 'odo') { set('odo', '48217'); set('odo_unit', 'miles'); set('odo_digits', '5'); stat.textContent = 'Practice: read 48217 miles. On a real job, check it is the total and not the trip meter.'; }
@@ -1004,18 +1220,19 @@ async function vpicLookup(vin) {
     return vpicCache[vin];
   } finally { if (timer) clearTimeout(timer); }
 }
-function setSuggest(id, val) {
+function setSuggest(id, val, src) {
   // fill only if empty or still holding an earlier lookup suggestion; mark blue until the verifier edits it
   const el = $(id);
   if (!val) return false;
   const mine = el.dataset.vpic === '1';
   if (el.value && !mine) return false;
   if (el.tagName === 'SELECT' && !Array.from(el.options).some((o) => o.value === val)) return false;
-  el.value = val; el.dataset.vpic = '1'; el.classList.add('vpic');
+  el.value = val; el.dataset.vpic = '1'; el.classList.add('vpic'); if (src) el.dataset.src = src; else delete el.dataset.src;
   el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
   return true;
 }
-function clearVpicMarks() { document.querySelectorAll('.vpic').forEach((el) => { el.classList.remove('vpic'); delete el.dataset.vpic; }); }
+// a new VIN lookup clears only its own (NHTSA) suggestions; document suggestions stay until a new document photo
+function clearVpicMarks(src) { document.querySelectorAll('.vpic').forEach((el) => { if ((el.dataset.src || '') !== (src || '')) return; el.classList.remove('vpic'); delete el.dataset.vpic; delete el.dataset.src; }); }
 function applyVpic(m) {
   const filled = [], warns = [];
   const mk = $('make');
@@ -1078,10 +1295,14 @@ function guideRender() {
   if (guideStep < 0) return;
   const last = guideStep >= GUIDE.length;
   if (last) {
+    const E = evaluate(collect());
+    const blue = document.querySelectorAll('.vpic').length;
     $('guideTitle').textContent = 'Photos done';
-    $('guideHint').textContent = 'Now check each field against the vehicle, then work through the sections below and the final check.';
+    $('guideHint').textContent = (blue ? blue + ' details were filled in blue from the photos and the VIN lookup. ' : '') +
+      (E.stops.length ? 'Stop: something on this vehicle means it goes to the CHP or DMV. ' : '') +
+      (E.miss.length ? E.miss.length + ' item' + (E.miss.length > 1 ? 's' : '') + ' still need you, ending with the final check against the vehicle.' : 'Nothing left to fill. Do the final check against the vehicle.');
     $('guideStat').textContent = '';
-    $('guideGo').textContent = 'Review the form'; $('guideSkip').classList.add('hidden'); $('guideBack').classList.remove('hidden');
+    $('guideGo').textContent = E.miss.length ? 'Show what\u2019s left (' + E.miss.length + ')' : 'Go to the final check'; $('guideSkip').classList.add('hidden'); $('guideRetake').classList.add('hidden'); $('guideBack').classList.remove('hidden');
     return;
   }
   const g = GUIDE[guideStep], done = !!guideDone[g.key];
@@ -1151,7 +1372,7 @@ function init() {
   $('s8_cond').addEventListener('change', () => { $('s8_cond').dataset.touched = '1'; });
   $('vin').addEventListener('input', () => { $('vinChips').innerHTML = ''; });
   $('vin').addEventListener('input', scheduleVpic);
-  ['make', 'model', 'cat', 'btm', 'btmSel', 'motive', 'year'].forEach((id) => { const el = $(id); const h = (e) => { if (!e.isTrusted) return; if (id === 'year') el.dataset.touched = '1'; const t = id === 'btmSel' ? $('btm') : el; t.classList.remove('vpic'); delete t.dataset.vpic; refresh(); }; el.addEventListener('input', h); el.addEventListener('change', h); });
+  ['make', 'model', 'cat', 'btm', 'btmSel', 'motive', 'year', 'req_name', 'req_addr', 'plate_type', 'plate_no', 'plate_state', 'plate_exp', 'lastreg'].forEach((id) => { const el = $(id); const h = (e) => { if (!e.isTrusted) return; if (id === 'year') el.dataset.touched = '1'; const t = id === 'btmSel' ? $('btm') : el; t.classList.remove('vpic'); delete t.dataset.vpic; delete t.dataset.src; refresh(); }; el.addEventListener('input', h); el.addEventListener('change', h); });
   document.querySelectorAll('.photoRow').forEach((row) => {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.className = 'hidden';
     row.appendChild(inp);

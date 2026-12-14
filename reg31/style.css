@@ -81,3 +81,8 @@ body.guiding main{padding-bottom:200px}
 .practiceBar button{margin-left:6px;padding:5px 10px;font-size:13px}
 .practiceBar summary{cursor:pointer;font-weight:600;margin-top:4px}
 .practiceBar ul{margin:6px 0 2px;padding-left:20px}
+
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+#missBox li.jump{cursor:pointer;text-decoration:underline;text-decoration-style:dotted}
+.backToList{position:fixed;right:14px;bottom:18px;z-index:40;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.flash{outline:3px solid #f39200!important;outline-offset:2px;transition:outline-color .4s}

@@ -53,6 +53,15 @@
     <label>Daytime phone<input id="st_phone" inputmode="tel" autocomplete="off" placeholder="10 digits"></label>
     <label>Email<input id="st_email" type="email" autocomplete="off"></label>
   </div>
+  <h3>Your prices <span class="tag">one tap fills the fee on each job</span></h3>
+  <div class="grid feegrid">
+    <label>Zone 1 · first vehicle ($)<input id="st_z1a" inputmode="decimal" autocomplete="off"></label>
+    <label>Zone 1 · each additional ($)<input id="st_z1b" inputmode="decimal" autocomplete="off"></label>
+    <label>Zone 2 · first vehicle ($)<input id="st_z2a" inputmode="decimal" autocomplete="off"></label>
+    <label>Zone 2 · each additional ($)<input id="st_z2b" inputmode="decimal" autocomplete="off"></label>
+    <label>Zone 3 · first vehicle ($)<input id="st_z3a" inputmode="decimal" autocomplete="off"></label>
+    <label>Zone 3 · each additional ($)<input id="st_z3b" inputmode="decimal" autocomplete="off"></label>
+  </div>
   <button type="button" id="saveSettings" class="primary">Save</button>
 </section>
 
@@ -400,6 +409,7 @@
     <label class="full">Person requesting the verification (name)<input id="req_name" autocomplete="off"></label>
     <label class="full">Their address<input id="req_addr" autocomplete="off"></label>
     <label>Fee charged ($)<input id="fee" inputmode="decimal" autocomplete="off"></label>
+    <div id="feeChips" class="chips full"></div>
     <label>State last registered<input id="lastreg" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="e.g. TX, or NONE"></label>
   </div>
 </section>
